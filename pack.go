@@ -64,7 +64,7 @@ func (r *packReader) readNextPack() (*pack, error) {
 
 func (r *packReader) readNextPackWithAdditionalLength(addLength int) (*pack, error) {
 	buff := make([]byte, 4)
-	_, err := r.conn.Read(buff)
+	_, err := io.ReadFull(r.conn, buff)
 	if err != nil {
 		return nil, err
 	}
@@ -81,14 +81,16 @@ func (r *packReader) readNextPackWithAdditionalLength(addLength int) (*pack, err
 		buff:     make([]byte, length),
 	}
 
-	_, err = r.conn.Read(pack.buff)
-	if addLength > 0 {
-		pack.buff = pack.buff[0 : len(pack.buff)-addLength]
-	}
-	pack.Buffer = bytes.NewBuffer(pack.buff)
-	if err != nil {
+	if _, err := io.ReadFull(r.conn, pack.buff); err != nil {
 		return nil, err
 	}
+	if addLength > len(pack.buff) {
+		return nil, io.ErrUnexpectedEOF
+	}
+	if addLength > 0 {
+		pack.buff = pack.buff[:len(pack.buff)-addLength]
+	}
+	pack.Buffer = bytes.NewBuffer(pack.buff)
 
 	return pack, nil
 }
