@@ -2,6 +2,8 @@ package myreplication
 
 import (
 	"bytes"
+	"io"
+	"testing/iotest"
 	"reflect"
 	"testing"
 	"time"
@@ -230,7 +232,7 @@ func TestPackReadUint64(t *testing.T) {
 
 func TestPackReadSixByteUint64(t *testing.T) {
 	mockBuff := []byte{
-		0x08, 0x00, 0x00,
+		0x06, 0x00, 0x00,
 		0x0a,
 		0x8F, 0x7F, 0xE8, 0x44, 0x9A, 0x27,
 	}
@@ -400,7 +402,7 @@ func TestReadStringLength(t *testing.T) {
 
 func TestReadTotal(t *testing.T) {
 	mockBuff := []byte{
-		0x14, 0x00, 0x00,
+		0x12, 0x00, 0x00,
 		0x0a,
 		0x10,
 		0x1D, 0x86,
@@ -932,5 +934,29 @@ func TestDecimalBinarySize(t *testing.T) {
 				"got", size,
 			)
 		}
+	}
+}
+
+func TestReadPackWithAdditionalLength(t *testing.T) {
+	for _, raw := range [][]byte{
+		{0, 0, 0, 1},
+		{2, 0, 0, 1, 1, 2},
+		{5, 0},
+		{5, 0, 0, 1, 1, 2},
+	} {
+		reader := newPackReader(bytes.NewReader(raw))
+		if _, err := reader.readNextPackWithAdditionalLength(4); err != io.ErrUnexpectedEOF {
+			t.Errorf("packet %v: got %v, want unexpected EOF", raw, err)
+		}
+	}
+
+	raw := []byte{5, 0, 0, 7, 42, 1, 2, 3, 4}
+	reader := newPackReader(iotest.OneByteReader(bytes.NewReader(raw)))
+	p, err := reader.readNextPackWithAdditionalLength(4)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.sequence != 7 || !bytes.Equal(p.Bytes(), []byte{42}) {
+		t.Errorf("got sequence %d and payload %v", p.sequence, p.Bytes())
 	}
 }

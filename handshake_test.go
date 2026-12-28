@@ -9,7 +9,7 @@ import (
 func TestHandshakeRead(t *testing.T) {
 	mockHandshake := []byte{
 		//length
-		0xF5, 0x00, 0x00,
+		0x5f, 0x00, 0x00,
 		//sequence id
 		0x00,
 		//handshake version 10
@@ -43,10 +43,13 @@ func TestHandshakeRead(t *testing.T) {
 	}
 
 	packReader := newPackReader(bytes.NewBuffer(mockHandshake))
-	pack, _ := packReader.readNextPack()
+	pack, err := packReader.readNextPack()
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	handshake := &pkgHandshake{}
-	err := handshake.readServer(pack)
+	err = handshake.readServer(pack)
 
 	if err != nil {
 		t.Fatal("Handshake read fail", err)
